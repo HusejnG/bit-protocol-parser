@@ -1,7 +1,7 @@
 # Bit-Level Protocol Codec
 
 A small C++17 library for packing and unpacking arbitrary bit-width fields
-into byte buffers — the same kind of bit-packing that real CAN and UDS
+into byte buffers - the same kind of bit-packing that real CAN and UDS
 messages rely on, where a 12-bit signal might start at bit 3 of one byte
 and finish partway into the next.
 
@@ -15,15 +15,15 @@ of hand-rolling shift-and-mask logic separately for every message type.
 Hand-writing `(value >> 3) & 0x1F`-style bit manipulation for every CAN
 signal gets error-prone fast, especially once a field crosses a byte
 boundary or needs sign extension. Real tooling (DBC files, AUTOSAR
-signal definitions) describes each signal declaratively — start bit,
+signal definitions) describes each signal declaratively - start bit,
 length, signedness, and a scale/offset to convert between the raw
-transmitted value and a physical unit (volts, amps, degrees C) — and a
+transmitted value and a physical unit (volts, amps, degrees C) - and a
 codec applies that description mechanically. This library is a minimal
 version of that layer.
 
 ## Two levels of API
 
-**Low level — `BitWriter` / `BitReader`:** pack/unpack raw integers of any
+**Low level - `BitWriter` / `BitReader`:** pack/unpack raw integers of any
 bit width (1–64 bits), MSB-first, with correct handling of fields that
 straddle byte boundaries and two's-complement sign extension.
 
@@ -54,7 +54,7 @@ double back = decodeSignal(reader, temperature); // 31.0
 ## Example: packing a BMS status frame
 
 [`examples/bms_frame_example.cpp`](examples/bms_frame_example.cpp) packs a
-Battery Management System status update into a 6-byte payload — the exact
+Battery Management System status update into a 6-byte payload - the exact
 signal set (pack voltage, pack current, state of charge, temperature) that
 the BMS ECU node in the ECU simulator project needs to put on the bus:
 
@@ -78,7 +78,7 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release -j
 ```
 
-Works identically on Linux, macOS, and Windows (MSVC or MinGW) — no
+Works identically on Linux, macOS, and Windows (MSVC or MinGW) - no
 platform-specific code anywhere in the library.
 
 Run the example:
