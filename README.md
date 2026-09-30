@@ -19,7 +19,7 @@ signal definitions) describes each signal declaratively - start bit,
 length, signedness, and a scale/offset to convert between the raw
 transmitted value and a physical unit (volts, amps, degrees C) - and a
 codec applies that description mechanically. This library is a minimal
-version of that layer.
+version of that layer (without start-bit positions; see below).
 
 ## Two levels of API
 
@@ -39,8 +39,13 @@ auto b = reader.readSigned(12);    // -42
 ```
 
 **High level — `SignalSpec` / `encodeSignal` / `decodeSignal`:** declare a
-signal the way a DBC file would (bit length, signed/unsigned, scale,
-offset) and encode/decode physical values directly.
+signal with the same properties a DBC file uses (bit length,
+signed/unsigned, scale, offset) and encode/decode physical values
+directly. Unlike a DBC file there's no start bit: signals are packed
+MSB-first, one after another, in the order they're written. Values
+outside a signal's range are saturated to the nearest end of the range
+rather than silently wrapping around (999 V in a 16-bit, 0.01 V signal
+becomes 655.35 V, not 343.64 V).
 
 ```cpp
 SignalSpec temperature{"temperature_c", 8, /*signed=*/false,
@@ -103,11 +108,17 @@ ctest --output-on-failure -C Release   # Windows (MSVC / Visual Studio)
 - Byte-alignment padding
 - Full multi-signal frame round trip (the BMS example, exercised as a test
   rather than just a demo)
+- Saturation of out-of-range physical values, signed and unsigned
 
 ## Possible extensions
 
+- Explicit start-bit positions, so a frame layout can be copied straight
+  from a DBC file instead of relying on write order
 - Little-endian ("Intel") bit ordering, to match DBC files that use it
   instead of the Motorola/MSB-first convention implemented here
 - A `.dbc`-like text format that generates `SignalSpec` tables at build
   time instead of writing them by hand
-- Integration into `automotive-ecu-simulator` as the CAN/UDS frame codec
+
+Already done: [automotive-ecu-simulator](https://github.com/HusejnG/automotive-ecu-simulator)
+uses this library (pulled in with CMake `FetchContent`) to encode its BMS
+status frames and UDS data values.

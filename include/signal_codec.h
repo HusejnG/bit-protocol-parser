@@ -1,10 +1,15 @@
 // signal_codec.h
-// Declarative layer on top of BitWriter/BitReader, similar to how CAN
-// signals are defined in a DBC file: start bit, length, signedness, and
-// a scale/offset to convert raw <-> physical value.
+// Declarative layer on top of BitWriter/BitReader, loosely modelled on how
+// CAN signals are defined in a DBC file: length, signedness, and a
+// scale/offset to convert raw <-> physical value. Unlike a DBC file there
+// is no start bit: signals are packed MSB-first, one after another, in the
+// order they are written.
 //
 //   physical_value = raw_value * scale + offset
 //   raw_value      = (physical_value - offset) / scale     (rounded)
+//
+// A physical value outside what the signal can represent is saturated to
+// the nearest end of the range instead of silently wrapping around.
 
 #pragma once
 
@@ -24,9 +29,22 @@ struct SignalSpec {
     double offset;         // physical value when raw == 0
 };
 
+// Clamps a raw value to what fits in the signal's bit width. Up to 52 bits
+// every integer in the range is exactly representable as a double; wider
+// signals are left to the caller.
+inline double saturateRaw(const SignalSpec& spec, double raw) {
+    if (spec.bit_length > 52) {
+        return raw;
+    }
+    const double span = std::ldexp(1.0, static_cast<int>(spec.bit_length));
+    const double lo = spec.is_signed ? -span / 2.0 : 0.0;
+    const double hi = spec.is_signed ? span / 2.0 - 1.0 : span - 1.0;
+    return raw < lo ? lo : (raw > hi ? hi : raw);
+}
+
 // Signals are written in the order you call this; caller controls layout.
 inline void encodeSignal(BitWriter& writer, const SignalSpec& spec, double physicalValue) {
-    double rawDouble = (physicalValue - spec.offset) / spec.scale;
+    double rawDouble = saturateRaw(spec, (physicalValue - spec.offset) / spec.scale);
     std::int64_t raw = static_cast<std::int64_t>(std::llround(rawDouble));
 
     if (spec.is_signed) {

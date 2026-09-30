@@ -124,3 +124,22 @@ TEST(SignalCodec, FullBmsFrameRoundTrip) {
             << "signal: " << specs[i].name;
     }
 }
+
+TEST(SignalCodec, OutOfRangeValuesSaturateInsteadOfWrapping) {
+    // Without saturation, 999 V in a 16-bit, 0.01 V signal wraps around to
+    // 343.64 V, and -50 C in an 8-bit signal with a -40 C offset wraps to
+    // 206 C: plausible-looking values that are simply wrong.
+    SignalSpec voltage{"pack_voltage_v", 16, false, 0.01, 0.0};
+    SignalSpec temperature{"temperature_c", 8, false, 1.0, -40.0};
+    SignalSpec current{"pack_current_a", 12, true, 0.1, 0.0};
+
+    auto buffer = encodeFrame({voltage, temperature, temperature, current, current},
+                              {999.0, -50.0, 300.0, 1000.0, -1000.0});
+    auto values = decodeFrame({voltage, temperature, temperature, current, current}, buffer);
+
+    EXPECT_NEAR(values[0], 655.35, 1e-9);  // 16-bit unsigned maximum
+    EXPECT_NEAR(values[1], -40.0, 1e-9);   // raw 0
+    EXPECT_NEAR(values[2], 215.0, 1e-9);   // raw 255
+    EXPECT_NEAR(values[3], 204.7, 1e-9);   // 12-bit signed maximum (2047)
+    EXPECT_NEAR(values[4], -204.8, 1e-9);  // 12-bit signed minimum (-2048)
+}
